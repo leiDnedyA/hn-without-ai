@@ -1,8 +1,8 @@
 import Head from "next/head";
-import { useState } from "react";
 import type { GetServerSideProps, InferGetServerSidePropsType } from "next";
 import { getFeed, type ClassifiedStory } from "@/lib/feed";
-import { buildEvalCsv, type HumanLabels } from "@/lib/eval-csv";
+import { buildEvalCsv } from "@/lib/eval-csv";
+import { useHumanLabels } from "@/lib/use-human-labels";
 
 const HN = "https://news.ycombinator.com";
 
@@ -29,11 +29,9 @@ export default function ReviewResults({
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   // Stories start out unlabelled, so a verdict nobody checked is never mistaken
   // for a human answer.
-  const [labels, setLabels] = useState<HumanLabels>(new Map());
-
-  function setLabel(id: string, isAi: boolean) {
-    setLabels((current) => new Map(current).set(id, isAi));
-  }
+  const { labels, setLabel } = useHumanLabels();
+  // Saved labels can include stories that have since left the front page.
+  const labelledCount = stories.filter((story) => labels.has(story.id)).length;
 
   /** The reviewer and the classifier both gave an answer, and they differ. */
   function disagrees(story: ClassifiedStory): boolean {
@@ -69,7 +67,7 @@ export default function ReviewResults({
         <p>
           Mark whether each story is AI. Rows where you and the classifier
           disagree are highlighted. Only the stories you mark are included in
-          the downloaded eval.
+          the downloaded eval. Your answers are saved in this browser.
         </p>
         {warning ? <p className="notice">{warning}</p> : null}
 
@@ -144,13 +142,13 @@ export default function ReviewResults({
 
         <hr className="footdivider" />
         <p>
-          {labels.size} of {stories.length} stories labelled,{" "}
+          {labelledCount} of {stories.length} stories labelled,{" "}
           {stories.filter(disagrees).length} disagreements
         </p>
         <button
           type="button"
           onClick={downloadEval}
-          disabled={labels.size === 0}
+          disabled={labelledCount === 0}
         >
           download eval
         </button>
