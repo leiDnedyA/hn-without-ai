@@ -100,6 +100,12 @@ export default function ReviewResults({
                   <span className={verdictClass(story.ai)}>
                     {verdictLabel(story.ai)}
                   </span>
+                  {story.failedToPull ? (
+                    <div className="pull-failed">
+                      failed to pull
+                      {story.ai === null ? null : ", title only"}
+                    </div>
+                  ) : null}
                 </td>
                 <td>
                   <span className="titleline">
