@@ -223,7 +223,72 @@ a:hover {
   margin: 12px 0 8px 0;
 }
 
+/* ---------- review results ---------- */
+
+.review {
+  width: 85%;
+  margin: 0 auto;
+}
+
+.review h1 {
+  font-size: 13pt;
+  color: #000000;
+}
+
+.review-list th {
+  font-size: 8pt;
+  font-weight: normal;
+  text-align: left;
+}
+
+.review-list th,
+.review-list td {
+  padding: 4px 8px 4px 0;
+  vertical-align: top;
+}
+
+.review-disagrees {
+  background-color: #fff4e6;
+}
+
+.human-label {
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.human-label label {
+  margin-right: 6px;
+}
+
+.verdict {
+  font-size: 8pt;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.verdict-ai {
+  color: #b3261e;
+}
+
+.verdict-not-ai {
+  color: #00724c;
+}
+
+.verdict-unknown {
+  color: #666666;
+}
+
+.pull-failed {
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
 @media only screen and (max-width: 750px) {
+  .review {
+    width: auto;
+    padding: 8px;
+  }
+
   body {
     margin: 0;
   }

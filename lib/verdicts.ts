@@ -9,6 +9,13 @@ import { Redis } from "@upstash/redis";
 export type Verdict = {
   ai: boolean | null;
   attempts: number;
+  /**
+   * True when the last attempt could not get the story's body text. A story
+   * marked AI by its title is never fetched, so false does not mean the page
+   * was pulled successfully. If `ai` is set while this is true, the verdict
+   * came from the title-only fallback.
+   */
+  failedToPull: boolean;
   /** Epoch ms of the last write, used to age entries out. */
   at: number;
 };
@@ -55,8 +62,11 @@ function parse(value: unknown): Verdict | null {
   const { ai, attempts, at } = record as Record<string, unknown>;
 
   if (typeof attempts !== "number" || typeof at !== "number") return null;
-  if (ai === null) return { ai: null, attempts, at };
-  if (typeof ai === "boolean") return { ai, attempts, at };
+  // Records written before this field existed read as false.
+  const failedToPull = (record as Record<string, unknown>).failedToPull === true;
+  if (ai === null || typeof ai === "boolean") {
+    return { ai, attempts, failedToPull, at };
+  }
 
   return null;
 }
