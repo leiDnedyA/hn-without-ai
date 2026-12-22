@@ -247,8 +247,17 @@ a:hover {
   vertical-align: top;
 }
 
-.review-incorrect {
+.review-disagrees {
   background-color: #fff4e6;
+}
+
+.human-label {
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.human-label label {
+  margin-right: 6px;
 }
 
 .verdict {

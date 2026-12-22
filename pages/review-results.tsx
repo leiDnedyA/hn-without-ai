@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useState } from "react";
 import type { GetServerSideProps, InferGetServerSidePropsType } from "next";
 import { getFeed, type ClassifiedStory } from "@/lib/feed";
-import { buildEvalCsv, shouldInclude } from "@/lib/eval-csv";
+import { buildEvalCsv, type HumanLabels } from "@/lib/eval-csv";
 
 const HN = "https://news.ycombinator.com";
 
@@ -13,8 +13,8 @@ type Props = {
 };
 
 function verdictLabel(ai: boolean | null): string {
-  if (ai === null) return "UNCLASSIFIED";
-  return ai ? "AI" : "NOT AI";
+  if (ai === null) return "unclassified";
+  return ai ? "yes" : "no";
 }
 
 function verdictClass(ai: boolean | null): string {
@@ -27,19 +27,22 @@ export default function ReviewResults({
   fetchedAt,
   warning,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
-  // Stories start out as correct, so only the mistakes need a click.
-  const [incorrect, setIncorrect] = useState<ReadonlySet<string>>(new Set());
+  // Stories start out unlabelled, so a verdict nobody checked is never mistaken
+  // for a human answer.
+  const [labels, setLabels] = useState<HumanLabels>(new Map());
 
-  function toggle(id: string) {
-    setIncorrect((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  function setLabel(id: string, isAi: boolean) {
+    setLabels((current) => new Map(current).set(id, isAi));
+  }
+
+  /** The reviewer and the classifier both gave an answer, and they differ. */
+  function disagrees(story: ClassifiedStory): boolean {
+    const human = labels.get(story.id);
+    return human !== undefined && story.ai !== null && human !== story.ai;
   }
 
   function downloadEval() {
-    const blob = new Blob([buildEvalCsv(stories, incorrect)], {
+    const blob = new Blob([buildEvalCsv(stories, labels)], {
       type: "text/csv;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
@@ -64,37 +67,47 @@ export default function ReviewResults({
       <main className="review">
         <h1>review results</h1>
         <p>
-          Checked means the story was classified correctly. Uncheck the ones
-          that were not. Unclassified stories are hidden from the site, so
-          uncheck those that should have been shown.
+          Mark whether each story is AI. Rows where you and the classifier
+          disagree are highlighted. Only the stories you mark are included in
+          the downloaded eval.
         </p>
         {warning ? <p className="notice">{warning}</p> : null}
 
         <table className="itemlist review-list">
           <thead>
             <tr>
-              <th scope="col">correct?</th>
-              <th scope="col">marked as</th>
+              <th scope="col">Is AI? (human)</th>
+              <th scope="col">Is AI? (llm-classified)</th>
               <th scope="col">story</th>
-              <th scope="col">include on unslop</th>
             </tr>
           </thead>
           <tbody>
             {stories.map((story) => (
               <tr
                 key={story.id}
-                className={incorrect.has(story.id) ? "review-incorrect" : undefined}
+                className={disagrees(story) ? "review-disagrees" : undefined}
               >
                 <td>
-                  <input
-                    type="checkbox"
-                    // Stop browsers restoring old ticks on reload, which would
-                    // disagree with the state the CSV is built from.
-                    autoComplete="off"
-                    checked={!incorrect.has(story.id)}
-                    onChange={() => toggle(story.id)}
-                    aria-label={`Classified correctly: ${story.title}`}
-                  />
+                  <div
+                    className="human-label"
+                    role="radiogroup"
+                    aria-label={`Is AI? ${story.title}`}
+                  >
+                    {[true, false].map((isAi) => (
+                      <label key={String(isAi)}>
+                        <input
+                          type="radio"
+                          name={`is-ai-${story.id}`}
+                          // Stop browsers restoring old choices on reload, which
+                          // would disagree with the state the CSV is built from.
+                          autoComplete="off"
+                          checked={labels.get(story.id) === isAi}
+                          onChange={() => setLabel(story.id, isAi)}
+                        />
+                        {isAi ? "yes" : "no"}
+                      </label>
+                    ))}
+                  </div>
                 </td>
                 <td>
                   <span className={verdictClass(story.ai)}>
@@ -124,7 +137,6 @@ export default function ReviewResults({
                     </span>
                   </span>
                 </td>
-                <td>{shouldInclude(story, incorrect) ? "yes" : "no"}</td>
               </tr>
             ))}
           </tbody>
@@ -132,9 +144,14 @@ export default function ReviewResults({
 
         <hr className="footdivider" />
         <p>
-          {stories.length} stories, {incorrect.size} marked incorrect
+          {labels.size} of {stories.length} stories labelled,{" "}
+          {stories.filter(disagrees).length} disagreements
         </p>
-        <button type="button" onClick={downloadEval}>
+        <button
+          type="button"
+          onClick={downloadEval}
+          disabled={labels.size === 0}
+        >
           download eval
         </button>
       </main>
